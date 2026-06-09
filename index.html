@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>健康管理器</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #0f0f13;
+  color: #e0e0e8;
+  min-height: 100vh;
+}
+
+header {
+  background: #1a1a24;
+  border-bottom: 1px solid #2a2a3a;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+header h1 { font-size: 18px; font-weight: 600; color: #fff; }
+header h1 span { color: #6c8ef5; }
+
+#index-status {
+  font-size: 12px;
+  color: #888;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 12px; height: 12px;
+  border: 2px solid #444;
+  border-top-color: #6c8ef5;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+/* Cards */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.card {
+  background: #1a1a24;
+  border: 1px solid #2a2a3a;
+  border-radius: 12px;
+  padding: 16px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+
+.card:hover { border-color: #6c8ef5; transform: translateY(-1px); }
+.card.active { border-color: #6c8ef5; background: #1e2035; }
+
+.card-icon { font-size: 22px; margin-bottom: 8px; }
+.card-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+.card-value { font-size: 24px; font-weight: 700; color: #fff; line-height: 1; }
+.card-unit { font-size: 11px; color: #666; margin-top: 2px; }
+.card-sub { font-size: 11px; color: #6c8ef5; margin-top: 4px; }
+
+/* Chart panel */
+.chart-panel {
+  background: #1a1a24;
+  border: 1px solid #2a2a3a;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 28px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.chart-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.range-btns { display: flex; gap: 4px; }
+.range-btn {
+  background: #252535;
+  border: 1px solid #3a3a4a;
+  color: #aaa;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s;
+}
+.range-btn:hover { border-color: #6c8ef5; color: #fff; }
+.range-btn.active { background: #6c8ef5; border-color: #6c8ef5; color: #fff; }
+
+select {
+  background: #252535;
+  border: 1px solid #3a3a4a;
+  color: #e0e0e8;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+select:focus { border-color: #6c8ef5; }
+
+.chart-container { position: relative; height: 300px; }
+
+/* Sleep panel */
+.sleep-panel {
+  background: #1a1a24;
+  border: 1px solid #2a2a3a;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 28px;
+}
+
+.sleep-container { position: relative; height: 200px; }
+
+/* Two-col layout */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+@media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+.panel {
+  background: #1a1a24;
+  border: 1px solid #2a2a3a;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #aaa;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+
+.mini-chart { position: relative; height: 160px; }
+
+/* Metric explorer */
+.explorer {
+  background: #1a1a24;
+  border: 1px solid #2a2a3a;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 28px;
+}
+
+.explorer-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.explorer-chart { position: relative; height: 280px; }
+
+/* Stats row */
+.stats-row {
+  display: flex;
+  gap: 20px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.stat-item { text-align: center; }
+.stat-label { font-size: 10px; color: #666; text-transform: uppercase; }
+.stat-value { font-size: 16px; font-weight: 600; color: #fff; }
+
+/* No data */
+.no-data {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: #555;
+  font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>健康<span>管理器</span></h1>
+  <div id="index-status">
+    <div class="spinner" id="spinner" style="display:none"></div>
+    <span id="status-text">加载中…</span>
+  </div>
+</header>
+
+<main>
+  <!-- Summary cards -->
+  <div class="cards" id="cards"></div>
+
+  <!-- Main chart -->
+  <div class="chart-panel">
+    <div class="chart-header">
+      <div class="chart-title" id="main-chart-title">步数</div>
+      <div class="chart-controls">
+        <div class="range-btns" id="main-range">
+          <button class="range-btn" data-days="7">1周</button>
+          <button class="range-btn active" data-days="30">1月</button>
+          <button class="range-btn" data-days="90">3月</button>
+          <button class="range-btn" data-days="180">6月</button>
+          <button class="range-btn" data-days="365">1年</button>
+          <button class="range-btn" data-days="0">全部</button>
+        </div>
+      </div>
+    </div>
+    <div class="chart-container">
+      <canvas id="main-chart"></canvas>
+    </div>
+    <div class="stats-row" id="main-stats"></div>
+  </div>
+
+  <!-- Sleep -->
+  <div class="sleep-panel">
+    <div class="chart-header">
+      <div class="chart-title">睡眠分析</div>
+      <div class="range-btns" id="sleep-range">
+        <button class="range-btn" data-days="7">1周</button>
+        <button class="range-btn active" data-days="30">1月</button>
+        <button class="range-btn" data-days="90">3月</button>
+      </div>
+    </div>
+    <div class="sleep-container">
+      <canvas id="sleep-chart"></canvas>
+    </div>
+  </div>
+
+  <!-- Two col: HR + HRV -->
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-title">静息心率</div>
+      <div class="mini-chart"><canvas id="hr-chart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">心率变异性 (HRV)</div>
+      <div class="mini-chart"><canvas id="hrv-chart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Two col: VO2 + Weight -->
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-title">最大摄氧量 (VO2 Max)</div>
+      <div class="mini-chart"><canvas id="vo2-chart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">体重</div>
+      <div class="mini-chart"><canvas id="weight-chart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Metric Explorer -->
+  <div class="explorer">
+    <div class="chart-header">
+      <div class="chart-title">指标探索</div>
+      <div class="explorer-header">
+        <select id="explorer-metric"></select>
+        <div class="range-btns" id="explorer-range">
+          <button class="range-btn" data-days="7">1周</button>
+          <button class="range-btn" data-days="30">1月</button>
+          <button class="range-btn active" data-days="90">3月</button>
+          <button class="range-btn" data-days="365">1年</button>
+          <button class="range-btn" data-days="0">全部</button>
+        </div>
+      </div>
+    </div>
+    <div class="explorer-chart">
+      <canvas id="explorer-chart"></canvas>
+    </div>
+    <div class="stats-row" id="explorer-stats"></div>
+  </div>
+</main>
+
+<script>
+// ── Config ─────────────────────────────────────────────────────────────────
+
+const CARD_METRICS = [
+  { name: "step_count",             icon: "🦶", label: "步数",      field: "sum", fmt: v => Math.round(v).toLocaleString() },
+  { name: "resting_heart_rate",     icon: "❤️",  label: "静息心率", field: "avg", fmt: v => Math.round(v) },
+  { name: "heart_rate_variability", icon: "📊", label: "HRV",      field: "avg", fmt: v => v.toFixed(1) },
+  { name: "weight_body_mass",       icon: "⚖️",  label: "体重",     field: "avg", fmt: v => v.toFixed(1) },
+  { name: "sleep_analysis",         icon: "😴", label: "睡眠",     field: "sum", fmt: v => v.toFixed(1) + "h" },
+  { name: "walking_running_distance",icon: "🏃", label: "距离",    field: "sum", fmt: v => v.toFixed(2) },
+  { name: "active_energy",          icon: "🔥", label: "活动能量", field: "sum", fmt: v => Math.round(v).toLocaleString() },
+  { name: "vo2_max",                icon: "💨", label: "VO₂ Max",  field: "avg", fmt: v => v.toFixed(1) },
+  { name: "blood_oxygen_saturation",icon: "🩸", label: "血氧",    field: "avg", fmt: v => v.toFixed(1) },
+  { name: "apple_exercise_time",    icon: "🏋️",  label: "运动时间", field: "sum", fmt: v => Math.round(v) },
+];
+
+// ── Palette ─────────────────────────────────────────────────────────────────
+
+const COLORS = {
+  blue:   "#6c8ef5",
+  purple: "#a070f5",
+  green:  "#4de0a0",
+  orange: "#f5a050",
+  red:    "#f56060",
+  teal:   "#40c8d8",
+  yellow: "#f5d060",
+};
+
+const SLEEP_COLORS = {
+  deep:   "#4060f5",
+  core:   "#6c8ef5",
+  rem:    "#a070f5",
+  light:  "#88aaff",
+  asleep: "#6c8ef5",
+  awake:  "#f5a050",
+  in_bed: "#333355",
+};
+
+const SLEEP_LABELS = {
+  deep: "深睡", core: "核心", rem: "REM",
+  light: "浅睡", asleep: "睡眠", awake: "清醒", in_bed: "就寝",
+};
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+function dateNDaysAgo(n) {
+  if (!n) return "";
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+async function api(path) {
+  const r = await fetch(path);
+  return r.json();
+}
+
+function fmt2(v) { return v != null ? v.toFixed(2) : "—"; }
+
+function mkChart(id, cfg) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  const existing = Chart.getChart(el);
+  if (existing) existing.destroy();
+  return new Chart(el, cfg);
+}
+
+function lineDataset(label, data, color, opts = {}) {
+  return {
+    label, data,
+    borderColor: color,
+    backgroundColor: color + "22",
+    borderWidth: 2,
+    pointRadius: data.length > 60 ? 0 : 3,
+    pointHoverRadius: 5,
+    fill: opts.fill ?? false,
+    tension: 0.3,
+    ...opts,
+  };
+}
+
+function barDataset(label, data, color) {
+  return {
+    label, data,
+    backgroundColor: color + "cc",
+    borderColor: color,
+    borderWidth: 1,
+    borderRadius: 3,
+  };
+}
+
+const CHART_DEFAULTS = {
+  responsive: true, maintainAspectRatio: false,
+  interaction: { mode: "index", intersect: false },
+  plugins: { legend: { display: false } },
+  scales: {
+    x: {
+      ticks: { color: "#666", maxTicksLimit: 8, font: { size: 11 } },
+      grid: { color: "#1e1e2e" },
+    },
+    y: {
+      ticks: { color: "#888", font: { size: 11 } },
+      grid: { color: "#1e1e2e" },
+    },
+  },
+};
+
+function mergeDeep(target, source) {
+  for (const k in source) {
+    if (source[k] && typeof source[k] === "object" && !Array.isArray(source[k])) {
+      target[k] = target[k] || {};
+      mergeDeep(target[k], source[k]);
+    } else {
+      target[k] = source[k];
+    }
+  }
+  return target;
+}
+
+function chartOpts(overrides = {}) {
+  return mergeDeep(JSON.parse(JSON.stringify(CHART_DEFAULTS)), overrides);
+}
+
+function renderStats(containerId, data, label, unitLabel) {
+  const el = document.getElementById(containerId);
+  if (!el || !data.length) return;
+  const vals = data.map(d => d.value).filter(v => v != null);
+  if (!vals.length) return;
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  el.innerHTML = `
+    <div class="stat-item"><div class="stat-label">平均</div><div class="stat-value">${avg.toFixed(1)} ${unitLabel}</div></div>
+    <div class="stat-item"><div class="stat-label">最低</div><div class="stat-value">${min.toFixed(1)} ${unitLabel}</div></div>
+    <div class="stat-item"><div class="stat-label">最高</div><div class="stat-value">${max.toFixed(1)} ${unitLabel}</div></div>
+    <div class="stat-item"><div class="stat-label">天数</div><div class="stat-value">${vals.length}</div></div>
+  `;
+}
+
+// ── State ────────────────────────────────────────────────────────────────────
+
+let mainChart = null;
+let mainMetric = "step_count";
+let mainDays = 30;
+let allMetrics = [];
+
+// ── Index status ─────────────────────────────────────────────────────────────
+
+let _refreshed = false;
+
+async function pollStatus() {
+  const data = await api("/api/status");
+  const spinner = document.getElementById("spinner");
+  const text = document.getElementById("status-text");
+  if (data.running) {
+    spinner.style.display = "";
+    const pct = data.total ? Math.round(data.done / data.total * 100) : 0;
+    text.textContent = `建立索引 ${data.done}/${data.total} (${pct}%)`;
+    // Load charts as soon as there's any data, then refresh periodically
+    if (!_refreshed && data.done > 0) {
+      _refreshed = true;
+      refreshAll();
+    }
+    setTimeout(pollStatus, 5000);
+  } else {
+    spinner.style.display = "none";
+    text.textContent = data.total ? `${data.total} 天数据` : "就绪";
+    refreshAll();
+  }
+}
+
+// ── Cards ────────────────────────────────────────────────────────────────────
+
+async function loadCards() {
+  const latest = await api("/api/latest");
+  if (!latest.date) return;
+
+  const container = document.getElementById("cards");
+  container.innerHTML = "";
+
+  for (const cfg of CARD_METRICS) {
+    const m = latest.metrics[cfg.name];
+    let val = null;
+    if (m) {
+      val = cfg.field === "sum" ? m.sum : m.avg;
+    }
+
+    const card = document.createElement("div");
+    card.className = "card" + (cfg.name === mainMetric ? " active" : "");
+    card.dataset.metric = cfg.name;
+    card.innerHTML = `
+      <div class="card-icon">${cfg.icon}</div>
+      <div class="card-label">${cfg.label}</div>
+      <div class="card-value">${val != null ? cfg.fmt(val) : "—"}</div>
+      <div class="card-unit">${m ? m.units : ""}</div>
+      <div class="card-sub">${latest.date}</div>
+    `;
+    card.addEventListener("click", () => {
+      document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+      card.classList.add("active");
+      mainMetric = cfg.name;
+      document.getElementById("main-chart-title").textContent = cfg.label;
+      loadMainChart();
+    });
+    container.appendChild(card);
+  }
+}
+
+// ── Main chart ────────────────────────────────────────────────────────────────
+
+async function loadMainChart() {
+  const start = dateNDaysAgo(mainDays);
+  const data = await api(`/api/metric?name=${mainMetric}&start=${start}`);
+  const points = data.data || [];
+
+  const labels = points.map(p => p.date);
+  const values = points.map(p => p.value);
+  const units = points[0]?.units || "";
+
+  mainChart = mkChart("main-chart", {
+    type: "bar",
+    data: { labels, datasets: [barDataset("", values, COLORS.blue)] },
+    options: chartOpts({
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.parsed.y?.toFixed(1)} ${units}`,
+          },
+        },
+      },
+      scales: { y: { ticks: { callback: v => `${v} ${units}` } } },
+    }),
+  });
+
+  renderStats("main-stats", points, mainMetric, units);
+}
+
+// ── Sleep chart ────────────────────────────────────────────────────────────────
+
+let sleepDays = 30;
+
+async function loadSleepChart() {
+  const start = dateNDaysAgo(sleepDays);
+  const data = await api(`/api/sleep?start=${start}`);
+
+  const stages = ["deep", "core", "rem", "light", "asleep", "awake"];
+  const presentStages = stages.filter(s => data.some(d => d[s] > 0));
+
+  const labels = data.map(d => d.date);
+  const datasets = presentStages.map(stage => ({
+    ...barDataset(SLEEP_LABELS[stage] || stage, data.map(d => d[stage] || 0), SLEEP_COLORS[stage]),
+    stack: "sleep",
+  }));
+
+  mkChart("sleep-chart", {
+    type: "bar",
+    data: { labels, datasets },
+    options: chartOpts({
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: "#888", font: { size: 11 }, boxWidth: 12 },
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(2)}h`,
+          },
+        },
+      },
+      scales: {
+        x: { stacked: true },
+        y: { stacked: true, ticks: { callback: v => v + "h" } },
+      },
+    }),
+  });
+}
+
+// ── Mini charts ────────────────────────────────────────────────────────────────
+
+async function loadMiniChart(canvasId, metricName, color, type = "line") {
+  const start = dateNDaysAgo(90);
+  const data = await api(`/api/metric?name=${metricName}&start=${start}`);
+  const points = data.data || [];
+  const labels = points.map(p => p.date);
+  const values = points.map(p => p.value);
+  const units = points[0]?.units || "";
+
+  mkChart(canvasId, {
+    type,
+    data: {
+      labels,
+      datasets: [
+        type === "bar"
+          ? barDataset("", values, color)
+          : lineDataset("", values, color),
+      ],
+    },
+    options: chartOpts({
+      plugins: {
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.parsed.y?.toFixed(2)} ${units}` },
+        },
+      },
+    }),
+  });
+}
+
+// ── Explorer ────────────────────────────────────────────────────────────────
+
+let explorerDays = 90;
+let explorerMetric = "";
+let explorerChart = null;
+
+async function loadExplorerMetrics() {
+  allMetrics = await api("/api/metrics");
+  const sel = document.getElementById("explorer-metric");
+  sel.innerHTML = allMetrics.map(m =>
+    `<option value="${m.metric_name}">${m.metric_name} (${m.days}天)</option>`
+  ).join("");
+  explorerMetric = sel.value;
+  sel.addEventListener("change", () => {
+    explorerMetric = sel.value;
+    loadExplorerChart();
+  });
+  loadExplorerChart();
+}
+
+async function loadExplorerChart() {
+  if (!explorerMetric) return;
+  const start = dateNDaysAgo(explorerDays);
+  const data = await api(`/api/metric?name=${explorerMetric}&start=${start}`);
+  const points = data.data || [];
+  const labels = points.map(p => p.date);
+  const values = points.map(p => p.value);
+  const units = points[0]?.units || "";
+
+  explorerChart = mkChart("explorer-chart", {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        lineDataset(explorerMetric, values, COLORS.purple, { fill: true }),
+      ],
+    },
+    options: chartOpts({
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.parsed.y?.toFixed(2)} ${units}`,
+          },
+        },
+      },
+      scales: {
+        y: { ticks: { callback: v => `${v} ${units}` } },
+      },
+    }),
+  });
+
+  renderStats("explorer-stats", points, explorerMetric, units);
+}
+
+// ── Range buttons ─────────────────────────────────────────────────────────────
+
+function setupRangeButtons(containerId, onSelect) {
+  const container = document.getElementById(containerId.replace("#", ""));
+  if (!container) return;
+  container.querySelectorAll(".range-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      container.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      onSelect(parseInt(btn.dataset.days));
+    });
+  });
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+
+async function refreshAll() {
+  await loadCards();
+  await loadMainChart();
+  await loadSleepChart();
+  await loadMiniChart("hr-chart", "resting_heart_rate", COLORS.red);
+  await loadMiniChart("hrv-chart", "heart_rate_variability", COLORS.green);
+  await loadMiniChart("vo2-chart", "vo2_max", COLORS.teal);
+  await loadMiniChart("weight-chart", "weight_body_mass", COLORS.orange);
+  await loadExplorerMetrics();
+}
+
+async function init() {
+  // Main chart range
+  setupRangeButtons("main-range", days => {
+    mainDays = days;
+    loadMainChart();
+  });
+
+  // Sleep range
+  setupRangeButtons("sleep-range", days => {
+    sleepDays = days;
+    loadSleepChart();
+  });
+
+  // Explorer range
+  setupRangeButtons("explorer-range", days => {
+    explorerDays = days;
+    loadExplorerChart();
+  });
+
+  // Start status polling (which calls refreshAll when done)
+  pollStatus();
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>

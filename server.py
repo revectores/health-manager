@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""健康管理器 - Health data visualization server (port 8021)"""
+"""Health manager - Health data visualization server (port 8021)"""
 
 import gc
 import json
